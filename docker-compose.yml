@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: puskesmas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin_puskesmas
+      POSTGRES_PASSWORD: password_aman_123
+      POSTGRES_DB: inventaris_obat
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
