@@ -19,6 +19,11 @@ export default function DashboardPage() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiDraftNotice, setAiDraftNotice] = useState('');
+  const [aiDraftPreview, setAiDraftPreview] = useState(null);
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -63,6 +68,8 @@ export default function DashboardPage() {
       }
       setForm(INITIAL_FORM);
       setEditingId(null);
+      setAiDraftNotice('');
+      setAiDraftPreview(null);
       await fetchObat();
     } catch (err) {
       const msg = err.response?.data?.message;
@@ -89,6 +96,41 @@ export default function DashboardPage() {
     setEditingId(null);
     setForm(INITIAL_FORM);
     setError('');
+    setAiDraftNotice('');
+  };
+
+  const handleExtractAi = async (e) => {
+    e.preventDefault();
+    setAiError('');
+    setAiDraftNotice('');
+    setAiDraftPreview(null);
+    setAiLoading(true);
+    try {
+      const res = await api.post('/ai/extract-obat', { text: aiText });
+      const draft = res.data?.draft;
+      if (draft) {
+        setEditingId(null);
+        setAiDraftPreview(draft);
+        setForm({
+          kodeObat: draft.kodeObat || '',
+          namaObat: draft.namaObat || '',
+          kategori: draft.kategori || 'Tablet',
+          stok: String(draft.stok ?? 0),
+          satuan: draft.satuan || 'Strip',
+          kedaluwarsa: draft.kedaluwarsa || '',
+        });
+        setAiDraftNotice(
+          draft.fallbackApplied
+            ? 'Input atau respons AI tidak lolos validasi format dan tidak akan diteruskan ke database. Sistem menerapkan nilai fallback aman pada draf form.'
+            : 'Draf AI berhasil diisikan ke form di bawah. Periksa kembali lalu klik Tambah Obat untuk menyimpan ke database.',
+        );
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message;
+      setAiError(Array.isArray(msg) ? msg.join(', ') : msg || 'Gagal mengekstrak draf dengan AI');
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const handleDelete = async (id) => {
@@ -136,6 +178,52 @@ export default function DashboardPage() {
           <div className="metric-card">
             <div className="metric-label">Stok Kritis (&le; 10)</div>
             <div className="metric-value">{stokKritis}</div>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Ekstrak Draf Obat dengan AI (Human-in-the-Loop)</h2>
+          </div>
+          <div className="panel-body">
+            {aiError && <div className="alert-error">{aiError}</div>}
+            {aiDraftNotice && <div className="alert-warn">{aiDraftNotice}</div>}
+            {aiDraftPreview && (
+              <pre
+                className="mono"
+                style={{
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '4px',
+                  padding: '12px',
+                  fontSize: '12px',
+                  marginBottom: '16px',
+                  overflowX: 'auto',
+                }}
+              >
+                {JSON.stringify(aiDraftPreview, null, 2)}
+              </pre>
+            )}
+            <form onSubmit={handleExtractAi}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="aiText">
+                  Catatan Penerimaan / Teks Bebas
+                </label>
+                <textarea
+                  id="aiText"
+                  className="form-textarea"
+                  placeholder="Contoh: Terima 50 strip Paracetamol 500mg kode OBT-007 kategori Tablet kedaluwarsa 2027-12-31"
+                  value={aiText}
+                  onChange={(e) => setAiText(e.target.value)}
+                  required
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="submit" className="btn btn-secondary" disabled={aiLoading}>
+                  {aiLoading ? 'Mengekstrak...' : 'Ekstrak ke Draf Form'}
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 
