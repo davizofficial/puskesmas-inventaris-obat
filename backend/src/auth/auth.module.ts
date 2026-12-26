@@ -8,9 +8,17 @@ import { JwtStrategy } from './jwt.strategy';
 @Module({
   imports: [
     PassportModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'kunci_rahasia_jwt_puskesmas_2026',
-      signOptions: { expiresIn: '2h' },
+    JwtModule.registerAsync({
+      useFactory: () => {
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+          throw new Error('Environment variable JWT_SECRET wajib diisi.');
+        }
+        return {
+          secret,
+          signOptions: { expiresIn: '2h' },
+        };
+      },
     }),
   ],
   controllers: [AuthController],
